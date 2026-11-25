@@ -1,0 +1,41 @@
+# Copyright cocotb contributors
+# Licensed under the Revised BSD License, see LICENSE for details.
+# SPDX-License-Identifier: BSD-3-Clause
+
+# DigSim (https://github.com/freand76/digsim) synthesizes the Verilog sources with Yosys
+# and simulates them in the Python process of the tests (python -m digsim.cocotb), so it
+# has no build step. Install the digsim-engine package where cocotb is installed.
+
+TOPLEVEL_LANG ?= verilog
+
+ifneq ($(or $(filter-out $(TOPLEVEL_LANG),verilog),$(VHDL_SOURCES)),)
+
+$(COCOTB_RESULTS_FILE):
+	@echo "Skipping simulation as only Verilog is supported on simulator=$(SIM)"
+debug: $(COCOTB_RESULTS_FILE)
+
+else
+
+ifeq ($(WAVES),1)
+    $(warning WAVES=1: DigSim doesn't write waveforms for cocotb yet)
+endif
+
+DIGSIM_CMD = $(COCOTB_ENV) $(SIM_CMD_PREFIX) $(PYTHON_BIN) $(1) -m digsim.cocotb \
+	$(SIM_ARGS) $(EXTRA_ARGS) $(VERILOG_SOURCES) \
+	$(call deprecate,PLUSARGS,COCOTB_PLUSARGS) $(SIM_CMD_SUFFIX)
+
+$(COCOTB_RESULTS_FILE): $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS)
+	$(RM) $(COCOTB_RESULTS_FILE)
+
+	$(call DIGSIM_CMD)
+
+	$(call check_results)
+
+debug: $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS)
+	$(RM) $(COCOTB_RESULTS_FILE)
+
+	$(call DIGSIM_CMD,-m pdb)
+
+	$(call check_results)
+
+endif
