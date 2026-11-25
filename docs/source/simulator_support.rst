@@ -651,6 +651,60 @@ Reported Issues for this Simulator
 
 * `All issues with label category:simulators:dsim <https://github.com/cocotb/cocotb/issues?q=is%3Aissue+-label%3Astatus%3Aduplicate+label%3Acategory%3Asimulators%3Adsim>`_
 
+.. _sim-digsim:
+
+DigSim
+======
+
+.. warning::
+
+    DigSim support for cocotb is experimental.
+
+`DigSim <https://github.com/freand76/digsim>`_ synthesizes the Verilog sources with Yosys
+and simulates the netlist in the Python process of the tests, without the GPI.
+It is a Python package, there is no simulator to install:
+
+.. code-block:: bash
+
+    pip install digsim-engine
+
+In order to use this simulator, set :make:var:`SIM` to ``digsim``:
+
+.. code-block:: bash
+
+    make SIM=digsim
+    # or
+    SIM=digsim [...] pytest [...]
+
+The cocotb pytest plugin selects it with ``--cocotb-simulator=digsim``.
+For simulator-specific limitations when running with the :ref:`Python Runner <howto-python-runner>` flow,
+see :class:`cocotb_tools.runner.DigSim`.
+
+Only the synthesizable subset of Verilog and SystemVerilog is supported.
+The tests see the ports of the toplevel and the named signals inside it,
+the wires and registers that synthesis keeps, also those of submodules (``dut.u_sub.signal``).
+Only the inputs of the toplevel can be written, by deposits,
+and a signal is either fully defined or fully ``X`` or ``Z``.
+One time step is a picosecond, so that the gate delays of the netlist are short against the clocks of the tests.
+
+With the Makefile flow, :make:var:`VERILOG_INCLUDE_DIRS` gives include folders,
+and :make:var:`COMPILE_ARGS` can give macros and parameters as ``-DNAME=VALUE`` and ``-PNAME=VALUE``.
+Leaving out the named signals inside the design makes the simulation faster: ``SIM_ARGS=--no-signals``.
+
+.. _sim-digsim-waveforms:
+
+Waveforms
+---------
+
+DigSim can produce waveform traces in the VCD format, with the named signals inside the design.
+They can be viewed with GTKWave or with `Surfer <https://surfer-project.org/>`_.
+
+To enable VCD tracing, set :make:var:`WAVES` to ``1``.
+
+.. code-block:: bash
+
+    make SIM=digsim WAVES=1
+
 .. versionadded:: 2.0
 
 

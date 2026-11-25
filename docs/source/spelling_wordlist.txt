@@ -5,6 +5,7 @@ Altera
 Avalon
 Cosimulation
 Deprecations
+DigSim
 FLI
 GPI
 GTKWave
@@ -41,6 +42,7 @@ WaveDrom
 Wiki
 XML
 Xcelium
+Yosys
 backpressure
 bugfixes
 builtin
@@ -79,6 +81,7 @@ mutex
 namespace
 namespaced
 namespaces
+netlist
 ns
 packetized
 picoseconds
@@ -104,6 +107,8 @@ subdirectories
 subdirectory
 subtypes
 swapper
+synthesizable
+synthesizes
 testbench
 testbenches
 testbenching

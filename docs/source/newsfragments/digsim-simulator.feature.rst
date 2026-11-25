@@ -1,0 +1,1 @@
+The :ref:`DigSim <sim-digsim>` simulator is now supported, with ``make SIM=digsim``, the :class:`~cocotb_tools.runner.DigSim` runner, and ``--cocotb-simulator=digsim`` of the pytest plugin. DigSim synthesizes Verilog with Yosys and simulates it in Python, installed with ``pip install digsim-engine``.

@@ -10,6 +10,7 @@
 # TODO: support custom dependencies
 from __future__ import annotations
 
+import importlib.util
 import logging
 import multiprocessing
 import os
@@ -2477,6 +2478,137 @@ class Dsim(Runner):
         return cmds
 
 
+class DigSim(Runner):
+    """Implementation of :class:`Runner` for DigSim.
+
+    `DigSim <https://github.com/freand76/digsim>`_ synthesizes the Verilog sources with
+    Yosys and simulates the netlist in the Python process of the tests, without the GPI.
+    It is a Python package, ``pip install digsim-engine``, without a simulator executable.
+
+    .. admonition:: Simulator-specific Usage
+
+       * Supports the synthesizable subset of Verilog and SystemVerilog only.
+       * ``hdl_toplevel`` argument to :meth:`~Runner.build` is *required*.
+       * The values of ``parameters`` must be integers.
+       * The tests see the ports of the toplevel and the named signals inside it, the
+         wires and registers that synthesis keeps, also of the submodules
+         (``dut.u_sub.signal``). Only the inputs of the toplevel can be written,
+         by deposits.
+       * One time step is a picosecond, the ``timescale`` arguments are not used.
+       * ``waves=True`` writes ``{hdl_toplevel}.vcd`` in the test directory.
+       * Does not support the ``pre_cmd`` argument to :meth:`~Runner.test`.
+    """
+
+    # DigSim doesn't load a GPI library: the interface is only for cocotb's checks
+    supported_gpi_interfaces: ClassVar[dict[str, list[str]]] = {"verilog": ["vpi"]}
+
+    def _simulator_in_path(self) -> None:
+        if importlib.util.find_spec("digsim.cocotb") is None:
+            raise SystemExit(
+                "ERROR: DigSim not found, install it with: pip install digsim-engine"
+            )
+
+    def _get_include_options(self, includes: Sequence[PathLike]) -> _Command:
+        return [f"-I{include}" for include in includes]
+
+    def _get_define_options(self, defines: Mapping[str, object]) -> _Command:
+        return [
+            f"-D{name}" if value is None else f"-D{name}={value}"
+            for name, value in defines.items()
+        ]
+
+    def _get_parameter_options(self, parameters: Mapping[str, object]) -> _Command:
+        return [f"-P{name}={value}" for name, value in parameters.items()]
+
+    def _use_external_viewer(self) -> bool:
+        return True
+
+    def _waves_file(self) -> str | None:
+        return f"{self.sim_hdl_toplevel}.vcd"
+
+    def _netlist_file(self, toplevel: str) -> Path:
+        """The netlist that :meth:`build` synthesizes the sources into"""
+        assert self.build_dir is not None
+        return self.build_dir / f"{toplevel}.json"
+
+    def _digsim_command(self) -> _Command:
+        return [sys.executable, "-m", "digsim.cocotb"]
+
+    def _synthesis_args(self) -> _Command:
+        """The arguments to synthesize the sources, with the parameters"""
+        assert self.hdl_toplevel is not None
+        return [
+            "--toplevel",
+            self.hdl_toplevel,
+            *self._get_include_options(self.includes),
+            *self._get_define_options(self.defines),
+            *self._get_parameter_options(self.parameters),
+            *(arg.value for arg in self._build_args),
+            *(str(source.value) for source in self._sources + self._verilog_sources),
+        ]
+
+    def _build_command(self) -> list[_Command]:
+        if self.hdl_toplevel is None:
+            raise ValueError("hdl_toplevel argument is required for all DigSim builds")
+        sources = self._sources + self._verilog_sources
+        for source in sources:
+            if source.tag is not Verilog:
+                raise ValueError(
+                    f"{type(self).__qualname__} only supports Verilog. {str(source.value)!r} cannot be compiled."
+                )
+        for arg in self._build_args:
+            if arg.tag not in (Verilog, None):
+                raise ValueError(
+                    f"{type(self).__qualname__} only supports Verilog. build_args {arg.value!r} cannot be applied."
+                )
+        # The parameters of the netlist: test() synthesizes again with others
+        self._netlist_parameters = dict(self.parameters)
+        netlist = self._netlist_file(self.hdl_toplevel)
+        if not (outdated(netlist, (source.value for source in sources)) or self.always):
+            self.log.warning("Skipping synthesis of %s", netlist)
+            return []
+        return [
+            [
+                *self._digsim_command(),
+                "--netlist",
+                str(netlist),
+                *self._synthesis_args(),
+            ]
+        ]
+
+    def _test_command(self) -> list[_Command]:
+        if self.pre_cmd is not None:
+            raise RuntimeError("pre_cmd is not implemented for DigSim.")
+        # The netlist of the build, or the sources synthesized again for the parameters
+        # of the test
+        built: dict[str, object] | None = getattr(self, "_netlist_parameters", None)
+        design: _Command
+        if built is None:
+            if self.parameters:
+                raise ValueError(
+                    "DigSim synthesizes for the parameters of test(): run build() first"
+                )
+            design = [str(self._netlist_file(self.sim_hdl_toplevel))]
+        elif dict(self.parameters) == built:
+            design = [str(self._netlist_file(self.sim_hdl_toplevel))]
+        else:
+            design = self._synthesis_args()
+        waves: _Command = []
+        if self.waves or self.gui:
+            waves = ["--waves", str(self.test_dir / f"{self.sim_hdl_toplevel}.vcd")]
+        return [
+            [
+                *self._get_sim_cmd_prefix(),
+                *self._digsim_command(),
+                *waves,
+                *self.test_args,
+                *design,
+                *self.plusargs,
+                *self._get_sim_cmd_suffix(),
+            ]
+        ]
+
+
 SUPPORTED_RUNNERS: dict[str, type[Runner]] = {
     "icarus": Icarus,
     "questa": Questa,
@@ -2489,6 +2621,7 @@ SUPPORTED_RUNNERS: dict[str, type[Runner]] = {
     "nvc": Nvc,
     "vcs": Vcs,
     "dsim": Dsim,
+    "digsim": DigSim,
 }
 """
 Dictionary mapping of simulator names to corresponding Python runners.

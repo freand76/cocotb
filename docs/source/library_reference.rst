@@ -138,6 +138,8 @@ Simulator Runners
 
 .. autoclass:: Dsim
 
+.. autoclass:: DigSim
+
 Results
 -------
 
