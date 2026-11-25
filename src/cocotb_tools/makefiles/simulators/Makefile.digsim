@@ -20,7 +20,9 @@ ifeq ($(WAVES),1)
     WAVES_ARGS := --waves $(SIM_BUILD)/$(firstword $(call deprecate,TOPLEVEL,COCOTB_TOPLEVEL)).vcd
 endif
 
+# COMPILE_ARGS can have macros and parameters: -DNAME=VALUE and -PNAME=VALUE
 DIGSIM_CMD = $(COCOTB_ENV) $(SIM_CMD_PREFIX) $(PYTHON_BIN) $(1) -m digsim.cocotb \
+	$(addprefix -I,$(VERILOG_INCLUDE_DIRS)) $(COMPILE_ARGS) \
 	$(WAVES_ARGS) $(SIM_ARGS) $(EXTRA_ARGS) $(VERILOG_SOURCES) \
 	$(call deprecate,PLUSARGS,COCOTB_PLUSARGS) $(SIM_CMD_SUFFIX)
 
