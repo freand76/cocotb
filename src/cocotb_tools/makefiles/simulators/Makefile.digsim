@@ -17,21 +17,21 @@ debug: $(COCOTB_RESULTS_FILE)
 else
 
 ifeq ($(WAVES),1)
-    $(warning WAVES=1: DigSim doesn't write waveforms for cocotb yet)
+    WAVES_ARGS := --waves $(SIM_BUILD)/$(firstword $(call deprecate,TOPLEVEL,COCOTB_TOPLEVEL)).vcd
 endif
 
 DIGSIM_CMD = $(COCOTB_ENV) $(SIM_CMD_PREFIX) $(PYTHON_BIN) $(1) -m digsim.cocotb \
-	$(SIM_ARGS) $(EXTRA_ARGS) $(VERILOG_SOURCES) \
+	$(WAVES_ARGS) $(SIM_ARGS) $(EXTRA_ARGS) $(VERILOG_SOURCES) \
 	$(call deprecate,PLUSARGS,COCOTB_PLUSARGS) $(SIM_CMD_SUFFIX)
 
-$(COCOTB_RESULTS_FILE): $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS)
+$(COCOTB_RESULTS_FILE): $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS) | $(SIM_BUILD)
 	$(RM) $(COCOTB_RESULTS_FILE)
 
 	$(call DIGSIM_CMD)
 
 	$(call check_results)
 
-debug: $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS)
+debug: $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS) | $(SIM_BUILD)
 	$(RM) $(COCOTB_RESULTS_FILE)
 
 	$(call DIGSIM_CMD,-m pdb)
