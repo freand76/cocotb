@@ -666,7 +666,7 @@ It is a Python package, there is no simulator to install:
 
 .. code-block:: bash
 
-    pip install digsim-engine
+    pip install "digsim-engine>=1.15"
 
 In order to use this simulator, set :make:var:`SIM` to ``digsim``:
 

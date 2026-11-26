@@ -4,7 +4,8 @@
 
 # DigSim (https://github.com/freand76/digsim) synthesizes the Verilog sources with Yosys
 # and simulates them in the Python process of the tests (python -m digsim.cocotb), so it
-# has no build step. Install the digsim-engine package where cocotb is installed.
+# has no build step. Install digsim-engine 1.15.0 or later where cocotb is installed
+# (pip install "digsim-engine>=1.15").
 
 TOPLEVEL_LANG ?= verilog
 

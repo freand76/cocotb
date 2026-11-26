@@ -10,6 +10,7 @@
 # TODO: support custom dependencies
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import logging
 import multiprocessing
@@ -2478,12 +2479,17 @@ class Dsim(Runner):
         return cmds
 
 
+# The first digsim-engine with what the DigSim runner uses (deposits, packed objects)
+_DIGSIM_MINIMUM = (1, 15)
+
+
 class DigSim(Runner):
     """Implementation of :class:`Runner` for DigSim.
 
     `DigSim <https://github.com/freand76/digsim>`_ synthesizes the Verilog sources with
     Yosys and simulates the netlist in the Python process of the tests, without the GPI.
-    It is a Python package, ``pip install digsim-engine``, without a simulator executable.
+    It is a Python package, ``pip install "digsim-engine>=1.15"``, without a simulator
+    executable.
 
     .. admonition:: Simulator-specific Usage
 
@@ -2503,9 +2509,19 @@ class DigSim(Runner):
     supported_gpi_interfaces: ClassVar[dict[str, list[str]]] = {"verilog": ["vpi"]}
 
     def _simulator_in_path(self) -> None:
-        if importlib.util.find_spec("digsim.cocotb") is None:
+        try:
+            version = importlib.metadata.version("digsim-engine")
+        except importlib.metadata.PackageNotFoundError:
+            version = None
+        if version is None or importlib.util.find_spec("digsim.cocotb") is None:
             raise SystemExit(
-                "ERROR: DigSim not found, install it with: pip install digsim-engine"
+                'ERROR: DigSim not found, install it with: pip install "digsim-engine>=1.15"'
+            )
+        found = tuple(int(part) for part in re.findall(r"\d+", version)[:2])
+        if found < _DIGSIM_MINIMUM:
+            raise SystemExit(
+                f"ERROR: DigSim needs digsim-engine 1.15.0 or later, found {version}: "
+                'pip install "digsim-engine>=1.15"'
             )
 
     def _get_include_options(self, includes: Sequence[PathLike]) -> _Command:
