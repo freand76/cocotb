@@ -5,6 +5,7 @@ Altera
 Avalon
 Cosimulation
 Deprecations
+Ferrooxide
 FLI
 GPI
 GTKWave

@@ -651,6 +651,53 @@ Reported Issues for this Simulator
 
 * `All issues with label category:simulators:dsim <https://github.com/cocotb/cocotb/issues?q=is%3Aissue+-label%3Astatus%3Aduplicate+label%3Acategory%3Asimulators%3Adsim>`_
 
+.. _sim-ferrooxide:
+
+Ferrooxide
+==========
+
+.. warning::
+
+    Ferrooxide support for cocotb is experimental.
+
+`Ferrooxide <https://github.com/freand76/ferrooxide>`_ is a Verilog and SystemVerilog simulator
+that parses, elaborates, compiles and simulates the sources in one command,
+so there is no separate build step.
+cocotb reaches the design through its VPI library, which ferrooxide loads from its command line.
+
+In order to use this simulator, set :make:var:`SIM` to ``ferrooxide``:
+
+.. code-block:: bash
+
+    make SIM=ferrooxide
+    # or
+    SIM=ferrooxide [...] pytest [...]
+
+The ``ferrooxide`` executable is found on the ``PATH``, or in ``FERROOXIDE_BIN_DIR`` with the Makefile flow.
+For simulator-specific limitations when running with the :ref:`Python Runner <howto-python-runner>` flow,
+see :class:`cocotb_tools.runner.Ferrooxide`.
+
+Only Verilog and SystemVerilog are supported.
+With the Makefile flow, :make:var:`VERILOG_INCLUDE_DIRS` gives include folders,
+and :make:var:`COMPILE_ARGS` can give macros and parameters as ``-DNAME=VALUE`` and ``-P<toplevel>.NAME=VALUE``.
+Members of unpacked structs and gate instances cannot be reached from cocotb.
+
+.. _sim-ferrooxide-waveforms:
+
+Waveforms
+---------
+
+Ferrooxide can produce waveform traces in the VCD format.
+They can be viewed with GTKWave or with `Surfer <https://surfer-project.org/>`_.
+
+To enable VCD tracing, set :make:var:`WAVES` to ``1``.
+
+.. code-block:: bash
+
+    make SIM=ferrooxide WAVES=1
+
+With the Makefile flow the wave file is ``<hdl_toplevel>.vcd`` in the build directory.
+
 .. versionadded:: 2.0
 
 

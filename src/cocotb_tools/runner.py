@@ -10,6 +10,7 @@
 # TODO: support custom dependencies
 from __future__ import annotations
 
+import json
 import logging
 import multiprocessing
 import os
@@ -2477,6 +2478,119 @@ class Dsim(Runner):
         return cmds
 
 
+class Ferrooxide(Runner):
+    """Implementation of :class:`Runner` for ferrooxide.
+
+    `ferrooxide <https://github.com/freand76/ferrooxide>`_ parses, elaborates, compiles
+    and simulates the sources in one command, so :meth:`~Runner.build` only checks that
+    they parse and keeps the arguments for :meth:`~Runner.test`.
+
+    .. admonition:: Simulator-specific Usage
+
+       * Supports Verilog and SystemVerilog only.
+       * ``parameters`` are those of the toplevel; :meth:`~Runner.test` may give others.
+       * ``waves=True`` writes ``{hdl_toplevel}.vcd`` in the test directory.
+       * Does not support the ``pre_cmd`` argument to :meth:`~Runner.test`.
+    """
+
+    supported_gpi_interfaces: ClassVar[dict[str, list[str]]] = {"verilog": ["vpi"]}
+
+    def _simulator_in_path(self) -> None:
+        if shutil.which("ferrooxide") is None:
+            raise SystemExit("ERROR: ferrooxide executable not found!")
+
+    def _set_env_test(self) -> None:
+        super()._set_env_test()
+        self.env["GPI_IMPL"] = cocotb_tools.config.gpi_impl("ferrooxide", "vpi")
+
+    def _get_include_options(self, includes: Sequence[PathLike]) -> _Command:
+        return [f"-I{include}" for include in includes]
+
+    def _get_define_options(self, defines: Mapping[str, object]) -> _Command:
+        return [
+            f"-D{name}" if value is None else f"-D{name}={value}"
+            for name, value in defines.items()
+        ]
+
+    def _get_parameter_options(self, parameters: Mapping[str, object]) -> _Command:
+        return [
+            f"-P{self.sim_hdl_toplevel}.{name}={value}"
+            for name, value in parameters.items()
+        ]
+
+    def _use_external_viewer(self) -> bool:
+        return True
+
+    def _waves_file(self) -> str | None:
+        return f"{self.sim_hdl_toplevel}.vcd"
+
+    @property
+    def _design_file(self) -> Path:
+        """The arguments of the design that :meth:`build` keeps for :meth:`test`"""
+        assert self.build_dir is not None
+        return self.build_dir / "ferrooxide_design.json"
+
+    def _build_command(self) -> list[_Command]:
+        sources = self._sources + self._verilog_sources
+        for source in sources:
+            if source.tag is not Verilog:
+                raise ValueError(
+                    f"{type(self).__qualname__} only supports Verilog. {str(source.value)!r} cannot be compiled."
+                )
+        for arg in self._build_args:
+            if arg.tag not in (Verilog, None):
+                raise ValueError(
+                    f"{type(self).__qualname__} only supports Verilog. build_args {arg.value!r} cannot be applied."
+                )
+        design = {
+            "args": [
+                *self._get_include_options(self.includes),
+                *self._get_define_options(self.defines),
+                *(str(arg.value) for arg in self._build_args),
+                *(str(source.value) for source in sources),
+            ],
+            "toplevel": self.hdl_toplevel,
+            "parameters": {name: str(value) for name, value in self.parameters.items()},
+            "timescale": self.timescale,
+        }
+        self._design_file.write_text(json.dumps(design))
+        return [["ferrooxide", "--parse-only", *design["args"]]]
+
+    def _test_command(self) -> list[_Command]:
+        if self.pre_cmd is not None:
+            raise RuntimeError("pre_cmd is not implemented for ferrooxide.")
+        if not self._design_file.is_file():
+            raise RuntimeError(
+                f"Cannot run test(): {self._design_file} is missing, run build() first."
+            )
+        design = json.loads(self._design_file.read_text())
+        toplevel = self.sim_hdl_toplevel or design["toplevel"]
+        parameters = self.parameters if self.parameters else design["parameters"]
+        timescale = self.timescale or design["timescale"]
+        options: _Command = []
+        if toplevel is not None:
+            self.sim_hdl_toplevel = toplevel
+            options += ["-s", toplevel]
+        if timescale is not None:
+            options += ["--timescale", "{}/{}".format(*timescale)]
+        options += self._get_parameter_options(parameters)
+        if self.waves or self.gui:
+            options += ["--vcd", str(self.test_dir / f"{toplevel}.vcd")]
+        return [
+            [
+                *self._get_sim_cmd_prefix(),
+                "ferrooxide",
+                "-q",
+                *options,
+                *self.test_args,
+                *design["args"],
+                cocotb_tools.config.lib_entry("vpi", "ferrooxide"),
+                *self.plusargs,
+                *self._get_sim_cmd_suffix(),
+            ]
+        ]
+
+
 SUPPORTED_RUNNERS: dict[str, type[Runner]] = {
     "icarus": Icarus,
     "questa": Questa,
@@ -2489,6 +2603,7 @@ SUPPORTED_RUNNERS: dict[str, type[Runner]] = {
     "nvc": Nvc,
     "vcs": Vcs,
     "dsim": Dsim,
+    "ferrooxide": Ferrooxide,
 }
 """
 Dictionary mapping of simulator names to corresponding Python runners.

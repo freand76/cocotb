@@ -137,6 +137,8 @@ Simulator Runners
 
 .. autoclass:: Dsim
 
+.. autoclass:: Ferrooxide
+
 Results
 -------
 

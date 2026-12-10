@@ -1,0 +1,66 @@
+# Copyright cocotb contributors
+# Licensed under the Revised BSD License, see LICENSE for details.
+# SPDX-License-Identifier: BSD-3-Clause
+
+# ferrooxide (https://github.com/freand76/ferrooxide) parses, elaborates, compiles and
+# simulates in one command, so it has no build step. It loads cocotb's VPI library given on
+# its command line.
+
+TOPLEVEL_LANG ?= verilog
+
+ifneq ($(or $(filter-out $(TOPLEVEL_LANG),verilog),$(VHDL_SOURCES)),)
+
+$(COCOTB_RESULTS_FILE):
+	@echo "Skipping simulation as only Verilog is supported on simulator=$(SIM)"
+debug: $(COCOTB_RESULTS_FILE)
+
+else
+
+CMD_BIN := ferrooxide
+
+ifdef FERROOXIDE_BIN_DIR
+    CMD := $(call find_command,$(FERROOXIDE_BIN_DIR)/$(CMD_BIN))
+else
+    # auto-detect bin dir from system path
+    CMD := $(call find_command,$(CMD_BIN))
+endif
+
+TOPLEVELS := $(call deprecate,TOPLEVEL,COCOTB_TOPLEVEL)
+
+ifdef TOPLEVELS
+    TOPMODULE_ARG := $(foreach t,$(TOPLEVELS),-s $(t))
+else
+    TOPMODULE_ARG :=
+endif
+
+ifdef VERILOG_INCLUDE_DIRS
+    COMPILE_ARGS += $(addprefix -I, $(VERILOG_INCLUDE_DIRS))
+endif
+
+ifeq ($(WAVES),1)
+    WAVES_ARGS := --vcd $(SIM_BUILD)/$(firstword $(TOPLEVELS)).vcd
+endif
+
+# COMPILE_ARGS can have macros and parameters: -DNAME=VALUE and -P<top>.NAME=VALUE
+FERROOXIDE_CMD = GPI_IMPL=$(shell $(PYTHON_BIN) -m cocotb_tools.config --gpi-impl ferrooxide vpi) \
+	$(COCOTB_ENV) $(SIM_CMD_PREFIX) $(1) $(CMD) \
+	--timescale $(COCOTB_HDL_TIMEUNIT)/$(COCOTB_HDL_TIMEPRECISION) $(TOPMODULE_ARG) \
+	$(COMPILE_ARGS) $(WAVES_ARGS) $(SIM_ARGS) $(EXTRA_ARGS) $(VERILOG_SOURCES) \
+	$(shell $(PYTHON_BIN) -m cocotb_tools.config --lib-entry vpi ferrooxide) \
+	$(call deprecate,PLUSARGS,COCOTB_PLUSARGS) $(SIM_CMD_SUFFIX)
+
+$(COCOTB_RESULTS_FILE): $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS) | $(SIM_BUILD)
+	$(RM) $(COCOTB_RESULTS_FILE)
+
+	$(call FERROOXIDE_CMD)
+
+	$(call check_results)
+
+debug: $(VERILOG_SOURCES) $(CUSTOM_SIM_DEPS) | $(SIM_BUILD)
+	$(RM) $(COCOTB_RESULTS_FILE)
+
+	$(call FERROOXIDE_CMD,gdb --args)
+
+	$(call check_results)
+
+endif

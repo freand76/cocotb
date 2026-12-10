@@ -283,6 +283,7 @@ if(UNIX)
     add_vpi_library(VCS VCS)
     add_vpi_library(VERILATOR VERILATOR)
     add_vpi_library(DSim DSim)
+    add_vpi_library(FERROOXIDE FERROOXIDE)
 endif()
 
 set(NVC_EXTRA_LIBS "")
@@ -344,7 +345,7 @@ if(SKBUILD AND NOT SKBUILD_STATE STREQUAL "editable")
     if(UNIX)
         list(APPEND SIM_TARGETS
             gpi_impl_ius_vpi gpi_impl_ius_vhpi gpi_impl_vcs_vpi
-            gpi_impl_verilator_vpi gpi_impl_dsim_vpi)
+            gpi_impl_verilator_vpi gpi_impl_dsim_vpi gpi_impl_ferrooxide_vpi)
     endif()
 
     install(TARGETS ${SIM_TARGETS} DESTINATION cocotb/libs OPTIONAL)

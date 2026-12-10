@@ -1,0 +1,1 @@
+The :ref:`Ferrooxide <sim-ferrooxide>` simulator is now supported, with ``make SIM=ferrooxide``, the :class:`~cocotb_tools.runner.Ferrooxide` runner, and ``--cocotb-simulator=ferrooxide`` of the pytest plugin.
